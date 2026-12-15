@@ -1,15 +1,21 @@
 import React, { ComponentType } from "react";
 import KebabMenu from "Components/KebabMenu";
 import { updateExistingPaMessage } from "Utils/api";
-import type { PaMessage, PaMessageChange } from "Models/pa_message";
+import type { PaMessage } from "Models/pa_message";
 import moment from "moment-timezone";
 import cx from "classnames";
 import { useNavigate } from "react-router";
 import { Dropdown, FormCheck } from "react-bootstrap";
 import * as messageTableStyles from "Styles/message-table.module.scss";
+import { Alert } from "Models/alert";
+import { getAlertEarliestStartLatestEnd } from "../../../util";
+
+function isAlert(item: PaMessage | Alert): item is Alert {
+  return !!(item as Alert).effect;
+}
 
 interface PaMessageRowProps {
-  paMessage: PaMessage;
+  item: PaMessage | Alert;
   onEndNow: () => void;
   onError: () => void;
   showMoreActions: boolean;
@@ -19,7 +25,7 @@ interface PaMessageRowProps {
 }
 
 const PaMessageRow: ComponentType<PaMessageRowProps> = ({
-  paMessage,
+  item,
   onEndNow,
   onError,
   showMoreActions,
@@ -28,9 +34,6 @@ const PaMessageRow: ComponentType<PaMessageRowProps> = ({
   isReadOnly,
 }: PaMessageRowProps) => {
   const navigate = useNavigate();
-  const start = new Date(paMessage.start_datetime);
-  const end =
-    paMessage.end_datetime === null ? null : new Date(paMessage.end_datetime);
 
   const endMessage = (paMessage: PaMessage) => {
     updateExistingPaMessage(paMessage.id, {
@@ -45,67 +48,78 @@ const PaMessageRow: ComponentType<PaMessageRowProps> = ({
     });
   };
 
-  const togglePaused = async (event: React.MouseEvent<HTMLDivElement>) => {
-    event.stopPropagation();
-    try {
-      const change: PaMessageChange = { paused: !paMessage.paused };
-      await updateExistingPaMessage(paMessage.id, change);
-      onUpdate();
-    } catch (error) {
-      setErrorMessage((error as Error).message);
-    }
+  const renderStartEnd = () => {
+    const [start, end] = isAlert(item)
+      ? getAlertEarliestStartLatestEnd(item.active_period)
+      : [
+          new Date(item.start_datetime).toLocaleString().replace(",", ""),
+          item.end_datetime
+            ? new Date(item.end_datetime).toLocaleString().replace(",", "")
+            : `At end of alert ${item.alert_id}`,
+        ];
+    return (
+      <>
+        {start}
+        <br />
+        {end}
+      </>
+    );
   };
 
   return (
     <tr
-      className={messageTableStyles.row}
-      onClick={() => navigate(`/pa-messages/${paMessage.id}/edit`)}
+      className={!isAlert(item) && messageTableStyles.row}
+      onClick={() => !isAlert(item) && navigate(`/pa-messages/${item.id}/edit`)}
     >
       <td className={messageTableStyles.message}>
-        <a
-          href={`/pa-messages/${paMessage.id}/edit`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {paMessage.visual_text}
-        </a>
+        {isAlert(item) ? (
+          `Trains are experiencing delays of ${item.severity_string} due to ${item.cause_string}.`
+        ) : (
+          <a
+            href={`/pa-messages/${item.id}/edit`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {item.visual_text}
+          </a>
+        )}
       </td>
       <td className={messageTableStyles.interval}>
-        {paMessage.interval_in_minutes} min
+        {isAlert(item) ? 4 : item.interval_in_minutes} min
       </td>
-      <td className={messageTableStyles.startEnd}>
-        {start.toLocaleString().replace(",", "")}
-        <br />
-        {end
-          ? end.toLocaleString().replace(",", "")
-          : `At end of alert ${paMessage.alert_id}`}
-      </td>
-      {showMoreActions && (
+      <td className={messageTableStyles.startEnd}>{renderStartEnd()}</td>
+      {showMoreActions && !isAlert(item) && (
         <>
           <td className={messageTableStyles.actions}>
             <div
               className={`pause-active-switch-container`}
-              onClick={(e) => {
+              onClick={async (e) => {
                 e.stopPropagation();
                 if (isReadOnly) {
                   return;
                 }
-                togglePaused(e);
+                try {
+                  const change = { paused: !item.paused };
+                  await updateExistingPaMessage(item.id, change);
+                  onUpdate();
+                } catch (error) {
+                  setErrorMessage((error as Error).message);
+                }
               }}
             >
               <FormCheck
                 className={"pause-active-switch"}
                 type="switch"
-                checked={!paMessage.paused}
+                checked={!item.paused}
                 onChange={() => {}}
                 disabled={isReadOnly}
               />
               <div
                 className={cx("switch-text", {
-                  paused: paMessage.paused,
-                  active: !paMessage.paused,
+                  paused: item.paused,
+                  active: !item.paused,
                 })}
               >
-                {paMessage.paused ? "Paused" : "Active"}
+                {item.paused ? "Paused" : "Active"}
               </div>
             </div>
           </td>
@@ -114,7 +128,7 @@ const PaMessageRow: ComponentType<PaMessageRowProps> = ({
               <KebabMenu>
                 <Dropdown.Item
                   className="kebab-menu-dropdown__item"
-                  onClick={() => endMessage(paMessage)}
+                  onClick={() => endMessage(item)}
                 >
                   End Now
                 </Dropdown.Item>

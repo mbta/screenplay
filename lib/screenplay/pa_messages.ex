@@ -7,10 +7,10 @@ defmodule Screenplay.PaMessages do
   import Ecto.Query
 
   alias Screenplay.Alerts.Alert
-  alias Screenplay.Alerts.Cache, as: AlertsCache
   alias Screenplay.PaMessages.PaMessage
   alias Screenplay.Places.RoutesToSigns
   alias Screenplay.Repo
+  @alerts_cache Application.compile_env(:screenplay, :alerts_cache_mod, Screenplay.Alerts.Cache)
 
   defmodule ListParams do
     @moduledoc false
@@ -58,7 +58,7 @@ defmodule Screenplay.PaMessages do
       |> Map.put_new_lazy(:now, &DateTime.utc_now/0)
       |> Map.put_new(:state, :all)
 
-    alert_ids = AlertsCache.alert_ids()
+    alert_ids = @alerts_cache.alert_ids()
 
     signs_for_routes = RoutesToSigns.signs_for_routes(opts[:routes])
 
@@ -80,7 +80,7 @@ defmodule Screenplay.PaMessages do
   def list_pa_messages_with_alerts(opts \\ %{}) do
     opts = Map.put_new_lazy(opts, :now, &DateTime.utc_now/0)
 
-    alert_ids = AlertsCache.alert_ids()
+    alert_ids = @alerts_cache.alert_ids()
 
     now = opts[:now] || DateTime.utc_now()
 
@@ -97,7 +97,7 @@ defmodule Screenplay.PaMessages do
   @spec get_active_messages() :: [PaMessage.t()]
   @spec get_active_messages(now :: DateTime.t()) :: [PaMessage.t()]
   def get_active_messages(now \\ DateTime.utc_now()) do
-    AlertsCache.alert_ids()
+    @alerts_cache.alert_ids()
     |> PaMessage.Queries.active(now)
     |> Repo.all()
   end
@@ -143,7 +143,7 @@ defmodule Screenplay.PaMessages do
         PaMessage.set_alert_fields(changeset, nil)
 
       {:ok, alert_id} ->
-        case AlertsCache.alerts() |> Enum.find(&(&1.id == alert_id)) do
+        case @alerts_cache.alerts() |> Enum.find(&(&1.id == alert_id)) do
           nil ->
             Ecto.Changeset.add_error(changeset, :alert_id, "could not find alert in alerts cache")
 

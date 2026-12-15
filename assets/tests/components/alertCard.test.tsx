@@ -10,6 +10,7 @@ describe("AlertCard", () => {
       effect: "STATION_CLOSURE",
       severity: 4,
       severity_string: "up to 15 minutes",
+      cause_string: "maintenance",
       header: "This is an alert.",
       informed_entities: [],
       active_period: [{ start: "2022-09-16T10:00:00Z", end: "" }],
@@ -31,6 +32,7 @@ describe("AlertCard", () => {
       effect: "DELAY",
       severity: 4,
       severity_string: "up to 15 minutes",
+      cause_string: "maintenance",
       header: "This is an alert.",
       informed_entities: [],
       active_period: [{ start: "2022-09-16T10:00:00Z", end: "" }],
@@ -52,6 +54,7 @@ describe("AlertCard", () => {
       effect: "DELAY",
       severity: 4,
       severity_string: "up to 15 minutes",
+      cause_string: "maintenance",
       header: "This is an alert.",
       informed_entities: [],
       active_period: [
@@ -79,6 +82,7 @@ describe("AlertCard", () => {
       effect: "DELAY",
       severity: 4,
       severity_string: "up to 15 minutes",
+      cause_string: "maintenance",
       header: "This is an alert.",
       informed_entities: [],
       active_period: [

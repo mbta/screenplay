@@ -1,11 +1,16 @@
 defmodule Screenplay.PaMessagesTest do
   use ScreenplayWeb.DataCase
+  import Mox
 
   import Screenplay.Factory
 
-  alias Screenplay.AlertsCacheHelpers
   alias Screenplay.PaMessages
   alias Screenplay.PaMessages.PaMessage
+
+  setup do
+    stub(Screenplay.Alerts.Cache.Mock, :alert_ids, fn -> ["1", "2", "3"] end)
+    :ok
+  end
 
   describe "list_pa_messages_with_alerts/1" do
     setup do
@@ -13,12 +18,6 @@ defmodule Screenplay.PaMessagesTest do
     end
 
     test "returns pa messages with current and future alerts", %{now: now} do
-      AlertsCacheHelpers.seed_alerts_cache(
-        3,
-        DateTime.add(now, -1, :hour),
-        DateTime.add(now, 1, :hour)
-      )
-
       insert(:pa_message, %{
         alert_id: "1",
         start_datetime: DateTime.add(now, -4, :hour)
@@ -40,12 +39,6 @@ defmodule Screenplay.PaMessagesTest do
     end
 
     test "filters out pa messages with from the past", %{now: now} do
-      AlertsCacheHelpers.seed_alerts_cache(
-        2,
-        DateTime.add(now, -8, :hour),
-        DateTime.add(now, -1, :hour)
-      )
-
       insert(:pa_message, %{
         alert_id: "1",
         start_datetime: DateTime.add(now, -2, :hour),
@@ -56,12 +49,6 @@ defmodule Screenplay.PaMessagesTest do
     end
 
     test "excludes pa messages with no alert associated", %{now: now} do
-      AlertsCacheHelpers.seed_alerts_cache(
-        2,
-        DateTime.add(now, -1, :hour),
-        DateTime.add(now, 1, :hour)
-      )
-
       insert(:pa_message, %{
         start_datetime: DateTime.add(now, -4, :hour)
       })
@@ -73,8 +60,6 @@ defmodule Screenplay.PaMessagesTest do
   describe "get_active_messages/0" do
     test "returns messages linked to an existing alert" do
       now = ~U[2024-05-01T05:00:00Z]
-
-      AlertsCacheHelpers.seed_alerts_cache(2, ~U[2024-05-01T04:00:00Z], ~U[2024-05-01T06:00:00Z])
 
       insert(:pa_message, %{
         alert_id: "1",
@@ -117,8 +102,6 @@ defmodule Screenplay.PaMessagesTest do
 
   test "returns messages linked to an existing alert using custom schedule" do
     now = ~U[2024-05-01T12:00:00Z]
-
-    AlertsCacheHelpers.seed_alerts_cache(1, ~U[2024-05-01T04:00:00Z], ~U[2024-05-01T06:00:00Z])
 
     insert(:pa_message, %{
       id: 1,

@@ -22,6 +22,7 @@ export interface Alert {
   effect: string;
   severity: number;
   severity_string: string;
+  cause_string: string;
   header: string;
   informed_entities: InformedEntity[];
   active_period: ActivePeriod[];
