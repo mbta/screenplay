@@ -5,10 +5,10 @@ defmodule ScreenplayWeb.PaMessagesApiController do
 
   action_fallback ScreenplayWeb.FallbackController
 
+  alias Screenplay.Alerts.Alert
   alias Screenplay.PaMessages
   alias Screenplay.PaMessages.Fetch
   alias Screenplay.PaMessages.ListParams
-  alias Screenplay.Alerts.Alert
 
   @watts_client Application.compile_env(:screenplay, :watts_client, Screenplay.Watts.Client)
   @alerts_cache Application.compile_env(:screenplay, :alerts_cache_mod, Screenplay.Alerts.Cache)
