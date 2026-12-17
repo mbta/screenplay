@@ -11,7 +11,9 @@ const OpenInTabButton = (props: OpenInTabButtonProps): JSX.Element => {
     <OverlayTrigger
       key="bottom"
       placement="bottom"
-      overlay={<Tooltip>Open in new tab</Tooltip>}
+      overlay={(overlayProps) => (
+        <Tooltip {...overlayProps}>Open in new tab</Tooltip>
+      )}
     >
       <Button
         data-testid="open-in-tab"
