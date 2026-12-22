@@ -5,11 +5,13 @@ defmodule ScreenplayWeb.PaMessagesApiController do
 
   action_fallback ScreenplayWeb.FallbackController
 
+  alias Screenplay.Alerts.Alert
   alias Screenplay.PaMessages
   alias Screenplay.PaMessages.Fetch
   alias Screenplay.PaMessages.ListParams
 
   @watts_client Application.compile_env(:screenplay, :watts_client, Screenplay.Watts.Client)
+  @alerts_cache Application.compile_env(:screenplay, :alerts_cache_mod, Screenplay.Alerts.Cache)
 
   def active(conn, _params) do
     json(conn, PaMessages.get_active_messages())
@@ -37,10 +39,44 @@ defmodule ScreenplayWeb.PaMessagesApiController do
     end
   end
 
+  @delay_alert_routes MapSet.new([
+                        "Red",
+                        "Orange",
+                        "Blue",
+                        "Green-B",
+                        "Green-C",
+                        "Green-D",
+                        "Green-E",
+                        "Mattapan"
+                      ])
+
   def index(conn, params) do
     with {:ok, opts} <- ListParams.parse(params) do
+      overridden_alert_ids =
+        PaMessages.get_active_messages()
+        |> Enum.map(& &1.alert_id)
+        |> Enum.reject(&is_nil/1)
+        |> MapSet.new()
+
+      alerts =
+        if Map.get(opts, :state, :all) == :current do
+          @alerts_cache.alerts()
+          |> Enum.filter(fn alert ->
+            alert.effect == "DELAY" and Alert.happening_now?(alert) and
+              alert.id not in overridden_alert_ids and
+              Enum.any?(
+                alert.informed_entities,
+                &(&1.route in @delay_alert_routes and
+                    (!opts[:routes] or &1.route in opts[:routes]))
+              )
+          end)
+        else
+          []
+        end
+        |> Enum.map(&Alert.to_full_map(&1))
+
       pa_messages = PaMessages.list_pa_messages(opts)
-      json(conn, pa_messages)
+      json(conn, %{pa_messages: pa_messages, alerts: alerts})
     end
   end
 

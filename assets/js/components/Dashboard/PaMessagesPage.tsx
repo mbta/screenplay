@@ -11,6 +11,7 @@ import PaMessageRow from "../Tables/Rows/PaMessageRow";
 import { RadioList } from "./RadioList";
 import * as styles from "Styles/pa-messages.module.scss";
 import cx from "classnames";
+import { Alert } from "Models/alert";
 
 type StateFilter = "current" | "future" | "past";
 
@@ -48,7 +49,9 @@ const usePaMessages = ({
     return `/api/pa-messages?${params.toString()}`;
   }, [stateFilter, serviceTypes, routeToRouteIds]);
 
-  return useSWR<PaMessage[]>(url, fetcher, { keepPreviousData: true });
+  return useSWR<{ pa_messages: PaMessage[]; alerts: Alert[] }>(url, fetcher, {
+    keepPreviousData: true,
+  });
 };
 
 const useDelayedLoadingState = (value: boolean, delay = 250) => {
@@ -164,14 +167,14 @@ const PaMessagesPage: ComponentType = () => {
             isReadOnly={isReadOnly}
             rows={
               data
-                ? data.map((paMessage: PaMessage) => {
+                ? [...data.pa_messages, ...data.alerts].map((item) => {
                     const onUpdate = () => {
                       mutate(`/api/pa-messages?${params.toString()}`);
                     };
                     return (
                       <PaMessageRow
-                        key={paMessage.id}
-                        paMessage={paMessage}
+                        key={item.id}
+                        item={item}
                         onEndNow={() => {
                           setToastProps({
                             variant: "info",

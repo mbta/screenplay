@@ -1,16 +1,20 @@
 defmodule ScreenplayWeb.PaMessagesApiControllerTest do
+  alias Screenplay.Alerts.Alert
   use ScreenplayWeb.ConnCase
+  import Mox
 
-  alias Screenplay.AlertsCacheHelpers
   alias Screenplay.PlaceCacheHelpers
 
   import Screenplay.Factory
 
   setup_all do
-    AlertsCacheHelpers.seed_alerts_cache(2, ~U[2024-05-01T04:00:00Z], ~U[2024-05-01T06:00:00Z])
-
     start_supervised!(Screenplay.Places.Cache)
 
+    :ok
+  end
+
+  setup do
+    stub(Screenplay.Alerts.Cache.Mock, :alert_ids, fn -> ["1", "2"] end)
     :ok
   end
 
@@ -39,9 +43,14 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
   end
 
   describe "GET /api/pa-messages" do
+    setup do
+      stub(Screenplay.Alerts.Cache.Mock, :alerts, fn -> [] end)
+      :ok
+    end
+
     @tag :authenticated
     test "responds with a list of all messages", %{conn: conn} do
-      assert [] =
+      assert %{"pa_messages" => []} =
                conn
                |> get("/api/pa-messages")
                |> json_response(200)
@@ -62,7 +71,7 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
         inserted_at: ~U[2024-05-02T12:00:00Z]
       })
 
-      assert [%{"id" => 2}, %{"id" => 1}] =
+      assert %{"pa_messages" => [%{"id" => 2}, %{"id" => 1}]} =
                conn
                |> get("/api/pa-messages")
                |> json_response(200)
@@ -93,9 +102,36 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
         end_datetime: ~U[2024-08-08 23:59:59Z]
       })
 
-      assert [%{"id" => 2}] =
+      assert %{"pa_messages" => [%{"id" => 2}]} =
                conn
                |> get("/api/pa-messages?state=current&now=#{now}")
+               |> json_response(200)
+    end
+
+    @tag :authenticated
+    test "returns matching alerts", %{conn: conn} do
+      expect(Screenplay.Alerts.Cache.Mock, :alerts, 2, fn ->
+        [
+          alert("1", effect: "DELAY", active: :now, route: "Red"),
+          alert("2", effect: "DETOUR", active: :now, route: "Red"),
+          alert("3", effect: "DELAY", active: :future, route: "Red"),
+          alert("4", effect: "DELAY", active: :now, route: "Blue"),
+          alert("5", effect: "DELAY", active: :now, route: "Red")
+        ]
+      end)
+
+      expect(Screenplay.Alerts.Cache.Mock, :alert_ids, 2, fn -> ["1", "2", "3", "4", "5"] end)
+
+      insert(:pa_message, %{
+        id: 1,
+        days_of_week: [1, 2, 3, 4, 5, 6, 7],
+        start_datetime: DateTime.utc_now() |> DateTime.add(-1, :hour),
+        alert_id: "5"
+      })
+
+      assert %{"pa_messages" => [%{"id" => 1}], "alerts" => [%{"id" => "1"}]} =
+               conn
+               |> get("/api/pa-messages?state=current&routes[]=Red")
                |> json_response(200)
     end
 
@@ -124,7 +160,7 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
         end_datetime: ~U[2024-08-08 23:59:59Z]
       })
 
-      assert [%{"id" => 1}] =
+      assert %{"pa_messages" => [%{"id" => 1}]} =
                conn
                |> get("/api/pa-messages?state=past&now=#{now}")
                |> json_response(200)
@@ -155,7 +191,7 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
         end_datetime: ~U[2024-08-08 23:59:59Z]
       })
 
-      assert [%{"id" => 3}] =
+      assert %{"pa_messages" => [%{"id" => 3}]} =
                conn
                |> get("/api/pa-messages?state=future&now=#{now}")
                |> json_response(200)
@@ -187,22 +223,22 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
         end_datetime: ~U[2024-08-08 23:59:59Z]
       })
 
-      assert [%{"id" => 1}, %{"id" => 2}, %{"id" => 3}] =
+      assert %{"pa_messages" => [%{"id" => 1}, %{"id" => 2}, %{"id" => 3}]} =
                conn
                |> get("/api/pa-messages?signs[]=a&signs[]=b&signs[]=c")
                |> json_response(200)
 
-      assert [%{"id" => 1}, %{"id" => 2}, %{"id" => 3}] =
+      assert %{"pa_messages" => [%{"id" => 1}, %{"id" => 2}, %{"id" => 3}]} =
                conn
                |> get("/api/pa-messages?signs[]=a&signs[]=b")
                |> json_response(200)
 
-      assert [%{"id" => 1}] =
+      assert %{"pa_messages" => [%{"id" => 1}]} =
                conn
                |> get("/api/pa-messages?signs[]=a")
                |> json_response(200)
 
-      assert [%{"id" => 3}] =
+      assert %{"pa_messages" => [%{"id" => 3}]} =
                conn
                |> get("/api/pa-messages?signs[]=c")
                |> json_response(200)
@@ -242,22 +278,22 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
         end_datetime: ~U[2024-08-08 23:59:59Z]
       })
 
-      assert [%{"id" => 1}] =
+      assert %{"pa_messages" => [%{"id" => 1}]} =
                conn
                |> get("/api/pa-messages?routes[]=place-one-route")
                |> json_response(200)
 
-      assert [%{"id" => 1}, %{"id" => 2}] =
+      assert %{"pa_messages" => [%{"id" => 1}, %{"id" => 2}]} =
                conn
                |> get("/api/pa-messages?routes[]=place-two-route")
                |> json_response(200)
 
-      assert [%{"id" => 3}] =
+      assert %{"pa_messages" => [%{"id" => 3}]} =
                conn
                |> get("/api/pa-messages?routes[]=place-three-route")
                |> json_response(200)
 
-      assert [%{"id" => 1}, %{"id" => 2}, %{"id" => 3}] =
+      assert %{"pa_messages" => [%{"id" => 1}, %{"id" => 2}, %{"id" => 3}]} =
                conn
                |> get("/api/pa-messages?routes[]=place-two-route&routes[]=place-three-route")
                |> json_response(200)
@@ -383,5 +419,22 @@ defmodule ScreenplayWeb.PaMessagesApiControllerTest do
                |> get("/api/pa-messages/1234")
                |> json_response(404)
     end
+  end
+
+  defp alert(id, opts) do
+    now = DateTime.utc_now()
+
+    %Alert{
+      id: id,
+      effect: opts[:effect],
+      active_period:
+        case opts[:active] do
+          :future -> [{DateTime.add(now, 1, :hour), DateTime.add(now, 2, :hour)}]
+          :now -> [{DateTime.add(now, -1, :hour), DateTime.add(now, 1, :hour)}]
+        end,
+      informed_entities: [%{route: opts[:route]}],
+      created_at: now,
+      updated_at: now
+    }
   end
 end

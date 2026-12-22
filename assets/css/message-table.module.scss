@@ -22,7 +22,7 @@
 }
 
 .row {
-  background-color: variables.$cool-gray-15;
+  cursor: pointer;
 
   &:hover {
     background-color: variables.$cool-gray-20;
@@ -38,11 +38,6 @@
     color: variables.$text-primary;
     text-decoration: none;
   }
-}
-
-.message,
-.type {
-  cursor: pointer;
 }
 
 .id {

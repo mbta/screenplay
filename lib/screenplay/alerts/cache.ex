@@ -33,7 +33,7 @@ defmodule Screenplay.Alerts.Cache do
   @doc """
   Retrieves all alert IDs.
   """
-  @spec alert_ids :: list(Alert.id())
+  @callback alert_ids :: list(Alert.id())
   def alert_ids do
     :ets.select(:alerts, [{{:"$1", :_}, [], [:"$1"]}])
   end
