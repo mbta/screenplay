@@ -61,7 +61,7 @@ defmodule Screenplay.MixProject do
       {:cowboy, "== 2.10.0"},
       {:credo, "~> 1.6"},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
-      {:diskusage_logger, "0.2.0", only: :prod},
+      {:diskusage_logger, "2.0.0", only: :prod},
       {:guardian, "~> 2.3"},
       {:ueberauth, "~> 0.10.0"},
       {:ueberauth_fake_oidcc,
